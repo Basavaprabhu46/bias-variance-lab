@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="An interactive lab for the bias–variance tradeoff: move data points, draw a regression line, and watch training and test error split into bias, variance, and noise.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Bias–Variance Lab — Draw the line. See what it costs.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Bias–Variance Lab, back to top">
+      <svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true">
+        <path d="M3 19.5c4.2-.4 4.9-10 10-10s5.4 9.2 10 8.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="7" cy="16.4" r="2" class="mark-dot"/>
+        <circle cx="13" cy="9.5" r="2" class="mark-dot"/>
+        <circle cx="19.4" cy="13.7" r="2" class="mark-dot"/>
+      </svg>
+      <span>Bias–Variance Lab</span>
+    </a>
+    <p class="scope">Machine Learning &middot; PES University</p>
+    <a class="top-link" href="#how">How to read this <span aria-hidden="true">↓</span></a>
+  </header>
+
+  <main id="top">
+    <section class="intro">
+      <div class="intro-copy">
+        <h1>Draw the line.<br>See what it costs.</h1>
+        <p class="lede">Pick a story, move its points, and sketch your own regression line. Every fit pays for its flexibility somewhere — in bias, variance, or noise.</p>
+      </div>
+      <div class="intro-aside">
+        <span class="floor-mark" aria-hidden="true"></span>
+        <p><strong>The Bayes floor.</strong> Randomness sets a limit no model can beat. This lab shows you what sits above it.</p>
+      </div>
+    </section>
+
+    <section class="stories" aria-labelledby="stories-title">
+      <div class="section-head">
+        <h2 id="stories-title">Pick a story</h2>
+        <p>Four synthetic datasets, each with a known true curve.</p>
+      </div>
+      <div class="story-tabs" id="storyTabs" role="group" aria-label="Choose a dataset"></div>
+    </section>
+
+    <div class="workspace">
+      <section class="card plot-card" aria-labelledby="plotTitle">
+        <div class="card-head plot-head">
+          <div class="card-title">
+            <h2 id="plotTitle">House prices</h2>
+            <p id="plotBlurb">Bigger homes cost more, but each extra square foot adds a little less.</p>
+          </div>
+          <div class="plot-legend" id="plotLegend" aria-label="Plot legend"></div>
+        </div>
+
+        <div class="plot-toolbar">
+          <div class="tool-switch" role="group" aria-label="Plot tool">
+            <button type="button" class="tool is-active" data-tool="move">Move</button>
+            <button type="button" class="tool" data-tool="add">Add point</button>
+            <button type="button" class="tool" data-tool="draw">Draw line</button>
+          </div>
+          <div class="toolbar-actions">
+            <label class="check"><input type="checkbox" id="showTruth" checked> True curve</label>
+            <label class="check"><input type="checkbox" id="showGhosts"> 24 alt. fits</label>
+            <button type="button" class="text-button" id="newSample">New sample</button>
+            <button type="button" class="text-button subtle" id="reset">Reset</button>
+          </div>
+        </div>
+        <p class="tool-hint" id="toolHint">Drag any point. Training points refit the curve; test points grade it.</p>
+
+        <div class="plot-wrap">
+          <canvas id="plot" role="img" aria-label="Scatter plot with a regression curve"></canvas>
+          <div class="chart-tooltip" id="plotTooltip" hidden></div>
+          <div class="drawing-badge" id="drawingBadge" hidden>
+            <span>Scoring your hand-drawn line</span>
+            <button type="button" id="clearDrawing">Clear</button>
+          </div>
+        </div>
+
+        <div class="model-control">
+          <div class="model-label">
+            <span>Model complexity</span>
+            <strong id="degreeLabel">degree 2</strong>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="degree" min="1" max="10" step="1" value="2" aria-label="Polynomial degree">
+            <div class="slider-ticks" id="sliderTicks" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Training RMSE</span>
+            <strong id="trainValue">—</strong>
+            <small id="trainNote">on 16 points</small>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Test RMSE</span>
+            <strong id="testValue">—</strong>
+            <small id="testNote">on 8 held-out points</small>
+          </div>
+          <div class="stat diagnosis">
+            <span class="stat-label">Diagnosis <span class="expect">in expectation</span></span>
+            <strong id="verdict">—</strong>
+            <small id="verdictNote">—</small>
+          </div>
+        </div>
+
+        <p class="floor-note"><span class="floor-dot" aria-hidden="true"></span>Noise floor σ = <strong id="sigmaValue">$38k</strong>. Even the true curve averages this much error.</p>
+      </section>
+
+      <aside class="side" aria-label="Bias and variance results">
+        <section class="card dark-card" aria-labelledby="tradeoffTitle">
+          <div class="dark-head">
+            <div>
+              <h2 id="tradeoffTitle">The tradeoff</h2>
+              <p id="tradeoffSub">Expected test error, split into its sources.</p>
+            </div>
+            <span class="unit-tag" title="All values are in units of noise variance">× σ²</span>
+          </div>
+
+          <div class="equation">
+            <div class="eq-term test"><span>test error</span><strong id="eqTest">1.2</strong></div>
+            <div class="eq-op" aria-hidden="true">≈</div>
+            <div class="eq-term bias"><span>bias²</span><strong id="eqBias">0.0</strong></div>
+            <div class="eq-op" aria-hidden="true">+</div>
+            <div class="eq-term variance"><span>variance</span><strong id="eqVar">0.2</strong></div>
+            <div class="eq-op" aria-hidden="true">+</div>
+            <div class="eq-term noise"><span>noise</span><strong id="eqNoise">1.0</strong></div>
+          </div>
+
+          <div class="stack" aria-hidden="true">
+            <span class="seg seg-bias" id="segBias"></span>
+            <span class="seg seg-var" id="segVar"></span>
+            <span class="seg seg-noise" id="segNoise"></span>
+          </div>
+          <div class="stack-legend">
+            <span><i class="dot bias"></i>Bias² <b id="shareBias">0%</b></span>
+            <span><i class="dot variance"></i>Variance <b id="shareVar">15%</b></span>
+            <span><i class="dot noise"></i>Noise <b id="shareNoise">85%</b></span>
+          </div>
+
+          <p class="insight" id="insight">Noise is most of the bill. Extra flexibility has little to win here.</p>
+          <p class="dark-note" id="simNote">160 simulated datasets &middot; degree 2</p>
+        </section>
+
+        <section class="card curve-card" aria-labelledby="curveTitle">
+          <div class="card-head">
+            <div class="card-title">
+              <h2 id="curveTitle">Error vs. complexity</h2>
+              <p id="curveSub">Expected error, measured in σ².</p>
+            </div>
+            <span class="tag">simulated</span>
+          </div>
+          <div class="curve-wrap">
+            <canvas id="curve" role="img" aria-label="Expected train and test error by polynomial degree"></canvas>
+            <div class="chart-tooltip" id="curveTooltip" hidden></div>
+          </div>
+          <div class="curve-legend">
+            <span><i class="swatch bias"></i>Bias²</span>
+            <span><i class="swatch variance"></i>Variance</span>
+            <span><i class="swatch noise"></i>Noise</span>
+            <span><i class="line-swatch test"></i>Test</span>
+            <span><i class="line-swatch train"></i>Train</span>
+          </div>
+          <p class="curve-note" id="curveNote">Lowest expected test error at degree 2. Click the chart to jump to a degree.</p>
+        </section>
+      </aside>
+    </div>
+
+    <section class="explainer" id="how" aria-labelledby="howTitle">
+      <div class="explainer-head">
+        <h2 id="howTitle">Three words worth knowing</h2>
+        <p>The whole tradeoff in one sentence: a model can be too stiff to see the shape, or so flexible that it memorises the noise.</p>
+      </div>
+
+      <div class="definitions">
+        <article>
+          <h3>Bias</h3>
+          <p>How far the model’s average guess sits from the truth. A stiff model — a straight line through a curve — carries a lot of it.</p>
+        </article>
+        <article>
+          <h3>Variance</h3>
+          <p>How much the fit jumps around when the sample changes. A wiggly model follows noise today and something else tomorrow.</p>
+        </article>
+        <article>
+          <h3>Irreducible error</h3>
+          <p>The randomness baked into the world. It is the Bayes floor: even the true relationship cannot predict it away.</p>
+        </article>
+      </div>
+
+      <div class="explainer-grid">
+        <article class="try-box">
+          <h3>Try this</h3>
+          <ul>
+            <li>Slide complexity to 1. Watch the bias segment swallow the bill.</li>
+            <li>Jump to 10. Variance does the damage now — the curve is chasing noise.</li>
+            <li>Turn on <strong>24 alt. fits</strong>. At high degrees the fits fan out like a brush.</li>
+            <li>Switch to <strong>Draw line</strong> and beat the auto-fit by hand.</li>
+          </ul>
+        </article>
+        <article class="method-box">
+          <h3>How the simulation works</h3>
+          <p>Each story is synthetic: <em>y = f(x) + ε</em>, with Gaussian noise of standard deviation σ. For every degree, the lab resamples the noise 160 times at 16 fixed x positions, fits a polynomial, and averages bias², variance and σ² over a dense test grid. The expected test error is their sum.</p>
+          <p>The scatter on the left is a single sample. The right-hand panel is the expectation — what would happen if the world dealt you a new dataset.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-mark" aria-hidden="true"></span>
+    <p>Synthetic data, real maths. Built for learning the bias–variance tradeoff.</p>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <div class="sr-only" id="live" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
